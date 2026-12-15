@@ -4,9 +4,9 @@
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-orange?logo=mysql)
 ![XGBoost](https://img.shields.io/badge/XGBoost-latest-green)
 ![Tableau](https://img.shields.io/badge/Tableau-Desktop-blue?logo=tableau)
-![AUC-ROC](https://img.shields.io/badge/AUC--ROC-0.977-brightgreen)
-![AUC-PR](https://img.shields.io/badge/AUC--PR-0.880-brightgreen)
-![F1](https://img.shields.io/badge/F1%20%28threshold%200.09%29-0.849-brightgreen)
+![AUC-ROC](https://img.shields.io/badge/AUC--ROC-0.979-brightgreen)
+![AUC-PR](https://img.shields.io/badge/AUC--PR-0.864-brightgreen)
+![F1](https://img.shields.io/badge/F1%20%28threshold%200.77%29-0.853-brightgreen)
 
 > **End-to-end fraud detection pipeline on 284,807 real credit card transactions — from SQL data sourcing through XGBoost modelling, SHAP explainability, business cost analysis, and an interactive Tableau monitoring dashboard.**
 
@@ -14,25 +14,22 @@
 
 ## Project Summary
 
-| Metric                              | Value                                                           |
-| ----------------------------------- | --------------------------------------------------------------- |
-| Dataset                             | 284,807 transactions, 492 fraud cases                           |
-| Fraud rate                          | 0.1727% (577:1 imbalance)                                       |
-| Model                               | XGBoost + scale_pos_weight + GridSearchCV                       |
-| AUC-ROC                             | **0.977**                                                       |
-| AUC-PR                              | **0.880**                                                       |
-| Precision (threshold 0.09)          | **0.813**                                                       |
-| Recall (threshold 0.09)             | **0.888**                                                       |
-| F1 Score (threshold 0.09)           | **0.849**                                                       |
-| Fraud caught (TP)                   | 87 / 98 (88.8%)                                                 |
-| Fraud missed (FN)                   | 11                                                              |
-| False alarms (FP)                   | 20                                                              |
-| Total business cost                 | **$1,950** (FN × $150 + FP × $15, assumed costs)                |
-| Fraud cost avoided                  | **$13,050** (87 caught × assumed $150)                          |
-| Net saving vs no model              | **$12,750** (under the assumed cost matrix)                     |
-| Actual fraud value caught / missed  | $8,547.84 caught / $1,825.93 missed, of $10,373.77 total (82.4% by value) |
+| Metric                               | Value                                                                              |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| Dataset                              | 284,807 transactions, 492 fraud cases                                              |
+| Fraud rate                           | 0.1727% (577:1 imbalance)                                                          |
+| Model                                | XGBoost + scale_pos_weight + GridSearchCV                                          |
+| Evaluation                           | 60/20/20 stratified train / validation / test; threshold chosen on validation; test set (56,962 transactions, 98 fraud) scored once |
+| AUC-ROC                              | **0.979** (95% CI 0.959–0.994)                                                     |
+| AUC-PR                               | **0.864** (95% CI 0.796–0.921)                                                     |
+| Precision (threshold 0.77)           | **0.918** (95% CI 0.862–0.974)                                                     |
+| Recall (threshold 0.77)              | **0.796** (95% CI 0.714–0.867)                                                     |
+| F1 Score (threshold 0.77)            | **0.853** (95% CI 0.796–0.901)                                                     |
+| Fraud caught / missed / false alarms | 78 of 98 caught / 20 missed / 7 false alarms                                       |
+| Total business cost                  | **$3,105** (95% CI $2,025–$4,380; assumed $150 missed-fraud / $15 false-alarm costs) |
+| Cost with no model                   | $14,700 (98 missed × assumed $150), so the model is 79% cheaper (70–86% across the interval) |
 
-AUC-ROC and AUC-PR do not depend on the threshold. Precision, Recall and F1 do: the 0.09 threshold was chosen to minimise cost (Phase 7). Evaluated on a hold-out set of 56,962 transactions containing 98 fraud cases (stratified 80/20 split).
+These are the **validation-controlled results** (see [Validation-Controlled Re-evaluation](#validation-controlled-re-evaluation)). The original analysis in Phases 2–7 tuned its thresholds on the test set; its more optimistic numbers (AUC-PR 0.880, threshold 0.09, cost $1,950) are kept below for comparison. Intervals are 95% stratified-bootstrap intervals; with only 98 fraud cases they are wide.
 
 ---
 
@@ -56,7 +53,11 @@ Phase 6 — SHAP Explainability (6 charts)
 Phase 7 — Business ROI & Cost Analysis
         ↓
 Phase 8 — Tableau Interactive Dashboard
+        ↓
+Upgrade — Validation-controlled re-evaluation (thresholds on validation, ablation, bootstrap CIs)
 ```
+
+Phases 2–8 document the **original analysis** (80/20 split, 38 features, thresholds tuned on the test set). The headline numbers above come from the [validation-controlled re-evaluation](#validation-controlled-re-evaluation).
 
 ---
 
@@ -433,6 +434,7 @@ Built 8 new features on top of 28 PCA features (the model uses 38 features in to
 - The dataset has no card ID, so "velocity" counts **all** transactions in the time window. Fraud occurs in quieter periods (mean 6,094 txns/hr for fraud vs 7,296 for legitimate), so these features behave as traffic/time-of-day proxies, not per-card velocity.
 - Every row has at least 3 transactions in its 10-minute window, so `rapid_repeat` equals 1 for every row and carries no information.
 - These features are individually weak (|r| ≤ 0.025); SHAP shows the PCA components drive the model.
+- `rapid_repeat` was dropped in the validation-controlled re-evaluation, leaving 37 features.
 
 ---
 
@@ -453,11 +455,10 @@ Built 8 new features on top of 28 PCA features (the model uses 38 features in to
 - Split first (stratified), then SMOTE on **training data only** — never on test (prevents data leakage)
 - `scale_pos_weight = 577.3` (negatives ÷ positives)
 - Threshold tuned using the Precision-Recall curve — not fixed at 0.5
-- F1-optimal threshold 0.982; the **cost-optimal threshold 0.09** (Phase 7) is used for the final operating point. Both were chosen on the test set (see Limitations)
+- F1-optimal threshold 0.982 and cost-optimal threshold 0.09 (Phase 7) were the original run's operating points. Both were chosen on the test set (see Limitations); the validation-controlled re-evaluation selects 0.77 on a validation set instead
 
-![Precision-Recall curve]('imb_01_precision_recall_curve.png)
+![Precision-Recall curve](imb_01_precision_recall_curve.png)
 ![Confusion matrix](imb_02_confusion_matrix.png)
-*Confusion matrices at the F1-tuned thresholds (0.982 for scale_pos_weight, 0.996 for SMOTE). At the cost-optimal threshold 0.09 the final model gives TP 87, FP 20, FN 11.*
 
 ---
 
@@ -498,7 +499,7 @@ param_grid = {
 
 ## Phase 6 — SHAP Explainability
 
-**Why SHAP?** TreeExplainer gives exact Shapley values for XGBoost — mathematically rigorous attribution from game theory. Computed on all 98 test fraud cases plus 1,000 random legitimate transactions.
+**Why SHAP?** TreeExplainer gives exact Shapley values for XGBoost — mathematically rigorous attribution from game theory. Computed on all 98 test fraud cases plus 1,000 random legitimate transactions, using the original model (80/20 split, 38 features).
 
 **6 charts produced:**
 
@@ -541,7 +542,7 @@ param_grid = {
 | True Positive (caught fraud)   | $0       | Fraud prevented              |
 | True Negative (cleared legit)  | $0       | Happy customer               |
 
-**Scenario comparison:**
+**Scenario comparison (original run; threshold chosen on the test set):**
 
 | Scenario                   | Fraud Caught | FN Cost    | FP Cost  | Total Cost |
 | -------------------------- | ------------ | ---------- | -------- | ---------- |
@@ -560,11 +561,61 @@ param_grid = {
 
 ---
 
+## Validation-Controlled Re-evaluation
+
+The original analysis (Phases 2–7) selected its thresholds using test-set predictions, which makes its operating-point numbers optimistic. [`upgrades_validation_ablation_ci.ipynb`](upgrades_validation_ablation_ci.ipynb) repeats the evaluation with a cleaner protocol:
+
+- **Split:** stratified 60% train / 20% validation / 20% test. The test set is the same 20% as the original analysis (same `random_state`), so the two runs are comparable.
+- **Model:** XGBoost with the GridSearchCV hyperparameters, fitted on the training split only. `rapid_repeat` was dropped because it equals 1 for every row, leaving 37 features.
+- **Thresholds:** chosen on the validation set. The test set was scored once.
+- **Uncertainty:** 95% intervals from a stratified bootstrap of the test set (1,000 resamples; fraud and legitimate rows resampled separately).
+
+**Results (test set, 98 fraud cases):**
+
+| Metric                       | Estimate | 95% CI          |
+| ---------------------------- | -------- | --------------- |
+| AUC-PR                       | 0.864    | 0.796–0.921     |
+| AUC-ROC                      | 0.979    | 0.959–0.994     |
+| Precision at threshold 0.77  | 0.918    | 0.862–0.974     |
+| Recall at threshold 0.77     | 0.796    | 0.714–0.867     |
+| F1 at threshold 0.77         | 0.853    | 0.796–0.901     |
+| Total cost at threshold 0.77 | $3,105   | $2,025–$4,380   |
+
+78 fraud cases are caught, 20 missed and 7 legitimate transactions flagged (the counts follow from the precision, recall and cost above).
+
+**Original vs validation-controlled:**
+
+| Metric     | Original (80/20, 38 features, threshold 0.09 tuned on test) | Validation-controlled (60/20/20, 37 features, threshold 0.77 chosen on validation) |
+| ---------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| AUC-ROC    | 0.9766                                                      | 0.979                                                                              |
+| AUC-PR     | 0.8804                                                      | 0.864                                                                              |
+| Precision  | 0.813                                                       | 0.918                                                                              |
+| Recall     | 0.888                                                       | 0.796                                                                              |
+| F1         | 0.849                                                       | 0.853                                                                              |
+| Total cost | $1,950                                                      | $3,105                                                                             |
+
+Precision and recall are not directly comparable, because the two runs use different thresholds.
+
+**What this shows:**
+
+- **Model quality is stable.** The original AUC-PR (0.880) lies inside the new interval (0.796–0.921), so the difference is within sampling noise on 98 fraud cases.
+- **The saving vs no model is robust.** Even the upper end of the cost interval ($4,380) is far below the $14,700 no-model cost, which is 70–86% lower across the interval.
+- **Threshold tuning did not clearly help.** On the test set the default 0.5 threshold cost $2,730, which is $375 less than the validation-selected threshold; given the cost interval ($2,025–$4,380), that difference is not distinguishable from noise.
+- **Engineered features did not help.** In a 5-fold cross-validated ablation on the training data (the test set was not used), adding the engineered features to the 28 PCA components did not improve AUC-PR (see `ablation_auc_pr.png`).
+
+**Remaining caveats:** hyperparameters came from the original GridSearchCV on the full 80% training portion (which includes the validation rows), and `amt_zscore` and the velocity features use statistics computed over all rows. Neither uses the fraud label, but only the thresholds were kept strictly separate from the test set.
+
+![Ablation: cross-validated AUC-PR by feature set](ablation_auc_pr.png)
+
+---
+
 ## Phase 8 — Tableau Dashboard
 
 ## Live Dashboard
 
 🔗 **[View on Tableau Public](https://public.tableau.com/views/CreditCardFraudDetection-RiskAnalyticsDashboard/Dashboard1?:language=en-US&:sid=&:redirect=auth&:display_count=n&:origin=viz_share_link)**
+
+> The dashboard is built on the original run's scored test set (threshold 0.09), so its KPIs ($1,950, 87 caught, 11 missed) reflect the original analysis, not the validation-controlled numbers above.
 
 **4 interactive views:**
 
@@ -593,8 +644,9 @@ param_grid = {
 
 ## Limitations
 
-- **Thresholds were chosen on the test set.** Both the F1-optimal (0.982) and cost-optimal (0.09) thresholds used test-set predictions, so operating-point metrics are optimistic. In production, choose the threshold on a separate validation split.
-- **Small positive class.** The test set has 98 fraud cases from a single stratified split; no repeated or time-based split was run.
+- **The original analysis tuned thresholds on the test set** (0.982 and 0.09), so its operating-point metrics are optimistic. The validation-controlled re-evaluation selects the threshold on a validation set instead.
+- **Small positive class.** The test set has 98 fraud cases from a single stratified split, so intervals are wide (for example, recall 0.714–0.867). No repeated or time-based split was run.
+- **Partial leakage controls.** Hyperparameters came from GridSearchCV on the full 80% training portion (including the validation rows), and `amt_zscore` and the velocity features use statistics computed over all rows; only the thresholds were kept strictly separate from the test set.
 - **Assumed costs.** The $150 / $15 figures are assumptions; the sensitivity analysis shows how the threshold moves.
 - **No card ID and anonymised features.** Velocity is traffic-level, not per card, and PCA components cannot be interpreted in business terms.
 - **Two days of data** from one region; fraud patterns drift over time.
@@ -620,6 +672,8 @@ Credit-Card-Fraud-Detection-Transaction-Risk-Analytics/
 ├── eda_*.png, imb_*.png, model_*.png,     (saved charts)
 │   shap_*.png, roi_*.png
 │
+├── upgrades_validation_ablation_ci.ipynb  (validation-controlled re-evaluation, ablation, bootstrap CIs)
+├── upgrade_results.json, ablation_auc_pr.png  (upgrade notebook outputs)
 ├── requirements.txt
 └── README.md
 ```
@@ -647,6 +701,9 @@ pip install -r requirements.txt
 
 # Phases 2-7: run Credit Card Fraud Detection.ipynb top to bottom
 #             (the GridSearchCV cell takes about 10 minutes)
+
+# Upgrade: run upgrades_validation_ablation_ci.ipynb after the main notebook
+#          (needs featured_transactions.csv; takes about 10 minutes)
 ```
 
 ---
@@ -669,16 +726,17 @@ joblib
 
 ```
 Dataset        : 284,807 transactions | 492 fraud cases | 0.17% fraud rate
-Model          : XGBoost (scale_pos_weight=577.3 | GridSearchCV | 5-fold stratified CV)
-AUC-ROC        : 0.977
-AUC-PR         : 0.880
-Threshold      : 0.09 (cost-optimised, selected on the test set)
-Precision      : 0.813   (at threshold 0.09)
-Recall         : 0.888   (at threshold 0.09)
-F1             : 0.849   (at threshold 0.09)
-Fraud caught   : 87 / 98 (88.8% recall) | 20 false alarms | 11 missed
-Business cost  : $1,950 total | $12,750 saved vs no model (assumed $150 / $15 costs)
-Top SHAP feats : V14, V4, V10, V12, V3
+Protocol       : 60/20/20 stratified split | threshold chosen on validation | test scored once
+Model          : XGBoost (scale_pos_weight=577 | GridSearchCV hyperparameters | 37 features)
+AUC-ROC        : 0.979  (95% CI 0.959-0.994)
+AUC-PR         : 0.864  (95% CI 0.796-0.921)
+Threshold      : 0.77   (cost-optimal on validation)
+Precision      : 0.918  (95% CI 0.862-0.974)
+Recall         : 0.796  (95% CI 0.714-0.867)
+F1             : 0.853  (95% CI 0.796-0.901)
+Fraud caught   : 78 / 98 | 7 false alarms | 20 missed
+Business cost  : $3,105 (95% CI $2,025-$4,380) vs $14,700 with no model (assumed $150 / $15 costs)
+Original run   : AUC-PR 0.880 | threshold 0.09 tuned on the test set | cost $1,950 (optimistic)
 ```
 
 ---
