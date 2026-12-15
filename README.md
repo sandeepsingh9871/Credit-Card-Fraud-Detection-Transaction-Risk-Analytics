@@ -1,4 +1,4 @@
-# Credit Card Fraud Detection — End-to-End ML Pipeline
+# Credit Card Fraud Detection - End-to-End ML Pipeline
 
 ![Python](https://img.shields.io/badge/Python-3-blue?logo=python)
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-orange?logo=mysql)
@@ -8,7 +8,7 @@
 ![AUC-PR](https://img.shields.io/badge/AUC--PR-0.864-brightgreen)
 ![F1](https://img.shields.io/badge/F1%20%28threshold%200.77%29-0.853-brightgreen)
 
-> **End-to-end fraud detection pipeline on 284,807 real credit card transactions — from SQL data sourcing through XGBoost modelling, SHAP explainability, business cost analysis, and an interactive Tableau monitoring dashboard.**
+> **End-to-end fraud detection pipeline on 284,807 real credit card transactions - from SQL data sourcing through XGBoost modelling, SHAP explainability, business cost analysis, and an interactive Tableau monitoring dashboard.**
 
 ---
 
@@ -38,23 +38,23 @@ These are the **validation-controlled results** (see [Validation-Controlled Re-e
 ```
 Raw Data (Kaggle CSV)
         ↓
-Phase 1 — MySQL SQL Analysis
+Phase 1 - MySQL SQL Analysis
         ↓
-Phase 2 — Python EDA (8 charts)
+Phase 2 - Python EDA (8 charts)
         ↓
-Phase 3 — Feature Engineering (8 new features)
+Phase 3 - Feature Engineering (8 new features)
         ↓
-Phase 4 — Class Imbalance (scale_pos_weight vs SMOTE + threshold tuning)
+Phase 4 - Class Imbalance (scale_pos_weight vs SMOTE + threshold tuning)
         ↓
-Phase 5 — XGBoost Modelling (GridSearchCV)
+Phase 5 - XGBoost Modelling (GridSearchCV)
         ↓
-Phase 6 — SHAP Explainability (6 charts)
+Phase 6 - SHAP Explainability (6 charts)
         ↓
-Phase 7 — Business ROI & Cost Analysis
+Phase 7 - Business ROI & Cost Analysis
         ↓
-Phase 8 — Tableau Interactive Dashboard
+Phase 8 - Tableau Interactive Dashboard
         ↓
-Upgrade — Validation-controlled re-evaluation (thresholds on validation, ablation, bootstrap CIs)
+Upgrade - Validation-controlled re-evaluation (thresholds on validation, ablation, bootstrap CIs)
 ```
 
 Phases 2–8 document the **original analysis** (80/20 split, 38 features, thresholds tuned on the test set). The headline numbers above come from the [validation-controlled re-evaluation](#validation-controlled-re-evaluation).
@@ -63,7 +63,7 @@ Phases 2–8 document the **original analysis** (80/20 split, 38 features, thres
 
 ## Dataset
 
-**Source:** [Kaggle — Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) (ULB Machine Learning Group)
+**Source:** [Kaggle - Credit Card Fraud Detection](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) (ULB Machine Learning Group)
 
 - 284,807 transactions by European cardholders over 2 days
 - Features V1–V28: PCA-anonymised for privacy
@@ -74,7 +74,7 @@ Phases 2–8 document the **original analysis** (80/20 split, 38 features, thres
 
 ---
 
-## Phase 1 — SQL Analysis (MySQL)
+## Phase 1 - SQL Analysis (MySQL)
 
 Loaded raw CSV into MySQL and explored fraud patterns using pure SQL before any Python modelling.
 
@@ -103,7 +103,7 @@ IGNORE 1 ROWS;
 **5 key queries written:**
 
 ```sql
--- QUERY 1 — Class Distribution & Key Amount Stats
+-- QUERY 1 - Class Distribution & Key Amount Stats
 -- Q: "How imbalanced is the dataset? Quantify it."
 
 SELECT
@@ -128,7 +128,7 @@ SELECT
     , 0)                                                    AS imbalance_ratio
 FROM transactions;
 
--- QUERY 2 — Fraud Rate by Hour of Day
+-- QUERY 2 - Fraud Rate by Hour of Day
 -- Q: "Which hours have the highest fraud rate? Write a query to find out."
 
 SELECT
@@ -155,7 +155,7 @@ GROUP BY hour_of_day
 ORDER BY fraud_rate_pct DESC
 LIMIT 5;
 
--- QUERY 3 — Amount Bucket Analysis (CASE WHEN bucketing)
+-- QUERY 3 - Amount Bucket Analysis (CASE WHEN bucketing)
 -- Q: "Bin transactions by amount and show fraud concentration per bucket."
 
 SELECT
@@ -177,7 +177,7 @@ FROM transactions
 GROUP BY amount_bucket
 ORDER BY amount_bucket;
 
--- QUERY 4 — Transaction Velocity (Window Functions)
+-- QUERY 4 - Transaction Velocity (Window Functions)
 -- Q: "Approximate how many transactions happen in short time windows
 --     and whether velocity correlates with fraud."
 
@@ -235,7 +235,7 @@ WHERE prev_time IS NOT NULL
 GROUP BY Class, time_gap_bucket
 ORDER BY Class, time_gap_bucket;
 
--- QUERY 5 — Executive Summary (Single Query KPI View)
+-- QUERY 5 - Executive Summary (Single Query KPI View)
 -- Q: "Give me one query that tells a risk officer everything they need to know."
 
 SELECT
@@ -271,7 +271,7 @@ SELECT
 
 FROM transactions;
 
--- VIEWS — Reusable named queries (feed Phase 2 & Tableau)
+-- VIEWS - Reusable named queries (feed Phase 2 & Tableau)
 
 -- View 1: fraud_hourly_summary
 DROP VIEW IF EXISTS fraud_hourly_summary;
@@ -373,28 +373,28 @@ Fraud by amount bucket:
 
 **SQL findings:**
 
-- 577:1 class imbalance — fraud is 0.17% of all transactions
+- 577:1 class imbalance - fraud is 0.17% of all transactions
 - Fraud rate peaks at **2am (1.713%, about 10x the dataset average)**, then 4am (1.041%)
 - 73.6% of fraud transactions are under $100, but the pattern is two-sided: the **most fraud cases are under $10 (249)** and the **highest fraud rate is $500+ (0.369%)**; the $10–$49 band is the safest (0.061%)
-- Window functions (`COUNT(*) OVER PARTITION BY`) used for velocity approximation — the dataset has no card ID, so this counts all transactions in a window
+- Window functions (`COUNT(*) OVER PARTITION BY`) used for velocity approximation - the dataset has no card ID, so this counts all transactions in a window
 - `INTO OUTFILE` used for the 284,807-row export because Workbench limits result grids to 1,000 rows
 
 **3 reusable views created:**
 
-- `clean_transactions` — enriched data feed for Python
-- `fraud_hourly_summary` — hourly fraud rates
-- `fraud_amount_buckets` — fraud by amount band
+- `clean_transactions` - enriched data feed for Python
+- `fraud_hourly_summary` - hourly fraud rates
+- `fraud_amount_buckets` - fraud by amount band
 
 ---
 
-## Phase 2 — Exploratory Data Analysis
+## Phase 2 - Exploratory Data Analysis
 
 **8 charts produced:**
 
 | Chart                | Key Finding                                                              |
 | -------------------- | ------------------------------------------------------------------------ |
-| Class imbalance      | 577:1 ratio — accuracy is meaningless                                    |
-| Fraud by hour        | Peak at 2am (1.713%) and 4am (1.041%) — low-volume hours                 |
+| Class imbalance      | 577:1 ratio - accuracy is meaningless                                    |
+| Fraud by hour        | Peak at 2am (1.713%) and 4am (1.041%) - low-volume hours                 |
 | Fraud by time of day | Night (0–5am) fraud rate 0.518% vs 0.141% in the day (3.7x)              |
 | Amount distributions | Fraud median $9.25 vs $22.00 legitimate; 73.6% of fraud is under $100    |
 | Log-amount transform | `log(Amount + 1)` used to reduce right skew                              |
@@ -412,22 +412,22 @@ Fraud by amount bucket:
 
 ---
 
-## Phase 3 — Feature Engineering
+## Phase 3 - Feature Engineering
 
 Built 8 new features on top of 28 PCA features (the model uses 38 features in total, including `log_amount` and `hour_of_day` from the SQL view):
 
 | Feature            | Type          | Rationale                                              | Correlation with fraud |
 | ------------------ | ------------- | ------------------------------------------------------ | ---------------------- |
-| `is_night`         | Binary        | Hours 0–5am — peak fraud window                        | +0.0252                |
+| `is_night`         | Binary        | Hours 0–5am - peak fraud window                        | +0.0252                |
 | `amt_zscore`       | Continuous    | Flags extreme amounts                                  | +0.0056                |
 | `amt_bucket`       | Ordinal (0–5) | Amount band (fraud rate is highest under $10 and $500+) | +0.0016               |
 | `txn_velocity_1h`  | Continuous    | Transactions in the same 1-hour window                 | -0.0246                |
 | `txn_velocity_10m` | Continuous    | Transactions in the same 10-minute window              | -0.0246                |
 | `rapid_repeat`     | Binary        | 3+ transactions in 10 minutes                          | undefined (constant)   |
-| `time_sin`         | Cyclical      | Sin encoding — hour 23 and 0 are neighbours            | +0.0120                |
-| `time_cos`         | Cyclical      | Cos encoding — completes cyclical representation       | +0.0073                |
+| `time_sin`         | Cyclical      | Sin encoding - hour 23 and 0 are neighbours            | +0.0120                |
+| `time_cos`         | Cyclical      | Cos encoding - completes cyclical representation       | +0.0073                |
 
-**Why cyclical encoding?** Without it, the model treats hour 23 and hour 0 as 23 units apart — but they are only 1 hour apart. Sin/cos encoding preserves this circular relationship.
+**Why cyclical encoding?** Without it, the model treats hour 23 and hour 0 as 23 units apart - but they are only 1 hour apart. Sin/cos encoding preserves this circular relationship.
 
 **Notes:**
 
@@ -438,23 +438,23 @@ Built 8 new features on top of 28 PCA features (the model uses 38 features in to
 
 ---
 
-## Phase 4 — Class Imbalance Handling
+## Phase 4 - Class Imbalance Handling
 
-**Problem:** 577:1 imbalance. Naive model achieves 99.83% accuracy by predicting all-legitimate — but catches zero fraud.
+**Problem:** 577:1 imbalance. Naive model achieves 99.83% accuracy by predicting all-legitimate - but catches zero fraud.
 
 **Strategy comparison:**
 
 | Strategy          | AUC-PR     | F1 @ 0.5  | F1 @ F1-tuned threshold | Approach                              |
 | ----------------- | ---------- | --------- | ----------------------- | ------------------------------------- |
-| Naive (all legit) | 0.0017     | 0.000     | —                       | Baseline — useless                    |
-| scale_pos_weight  | **0.8664** | **0.792** | **0.860** (at 0.982)    | XGBoost native — winner               |
+| Naive (all legit) | 0.0017     | 0.000     | -                       | Baseline - useless                    |
+| scale_pos_weight  | **0.8664** | **0.792** | **0.860** (at 0.982)    | XGBoost native - winner               |
 | SMOTE             | 0.8581     | 0.694     | 0.846 (at 0.996)        | Synthetic oversampling (train only)   |
 
 **Key decisions:**
 
-- Split first (stratified), then SMOTE on **training data only** — never on test (prevents data leakage)
+- Split first (stratified), then SMOTE on **training data only** - never on test (prevents data leakage)
 - `scale_pos_weight = 577.3` (negatives ÷ positives)
-- Threshold tuned using the Precision-Recall curve — not fixed at 0.5
+- Threshold tuned using the Precision-Recall curve - not fixed at 0.5
 - F1-optimal threshold 0.982 and cost-optimal threshold 0.09 (Phase 7) were the original run's operating points. Both were chosen on the test set (see Limitations); the validation-controlled re-evaluation selects 0.77 on a validation set instead
 
 ![Precision-Recall curve](imb_01_precision_recall_curve.png)
@@ -462,7 +462,7 @@ Built 8 new features on top of 28 PCA features (the model uses 38 features in to
 
 ---
 
-## Phase 5 — Modelling
+## Phase 5 - Modelling
 
 **Model comparison:**
 
@@ -471,9 +471,9 @@ Built 8 new features on top of 28 PCA features (the model uses 38 features in to
 | Logistic Regression | 0.9709     | 0.7297     | 0.672     | Floor to beat                                           |
 | Random Forest       | 0.9829     | 0.8072     | 0.611     | Precision 0.957 but recall only 0.449                   |
 | XGBoost (default)   | 0.9808     | 0.8615     | 0.840     | Strong out of the box                                   |
-| **XGBoost (tuned)** | **0.9766** | **0.8804** | **0.860** | **Final model** — best AUC-PR and F1                    |
+| **XGBoost (tuned)** | **0.9766** | **0.8804** | **0.860** | **Final model** - best AUC-PR and F1                    |
 
-\*Precision/Recall/F1 for all four models were computed at one threshold (0.982, tuned for XGBoost), which penalises Logistic Regression and Random Forest — **AUC-PR is the fair comparison**. The tuned model was selected on AUC-PR; its AUC-ROC is slightly lower than Random Forest and default XGBoost.
+\*Precision/Recall/F1 for all four models were computed at one threshold (0.982, tuned for XGBoost), which penalises Logistic Regression and Random Forest - **AUC-PR is the fair comparison**. The tuned model was selected on AUC-PR; its AUC-ROC is slightly lower than Random Forest and default XGBoost.
 
 **GridSearchCV parameters tuned:**
 
@@ -497,9 +497,9 @@ param_grid = {
 
 ---
 
-## Phase 6 — SHAP Explainability
+## Phase 6 - SHAP Explainability
 
-**Why SHAP?** TreeExplainer gives exact Shapley values for XGBoost — mathematically rigorous attribution from game theory. Computed on all 98 test fraud cases plus 1,000 random legitimate transactions, using the original model (80/20 split, 38 features).
+**Why SHAP?** TreeExplainer gives exact Shapley values for XGBoost - mathematically rigorous attribution from game theory. Computed on all 98 test fraud cases plus 1,000 random legitimate transactions, using the original model (80/20 split, 38 features).
 
 **6 charts produced:**
 
@@ -507,8 +507,8 @@ param_grid = {
 | ----------------------------- | ------------------------------------ |
 | Summary plot (beeswarm)       | Global feature importance            |
 | Bar plot                      | Mean \|SHAP\| ranking                |
-| Waterfall — fraud transaction | Why THIS transaction was flagged     |
-| Waterfall — legit transaction | Why THIS transaction was cleared     |
+| Waterfall - fraud transaction | Why THIS transaction was flagged     |
+| Waterfall - legit transaction | Why THIS transaction was cleared     |
 | Dependence plots (top 3)      | How feature value affects fraud risk |
 | Fraud vs legit comparison     | Feature importance split by class    |
 
@@ -522,7 +522,7 @@ param_grid = {
 | V12     | 1.123         | Low values → fraud risk ↑       |
 | V3      | 0.749         | Low values → fraud risk ↑       |
 
-**Example — highest-confidence fraud transaction (fraud probability 100%):** V14 = -13.69 (SHAP +4.50), V10 = -12.81 (+1.83), V4 = 8.93 (+1.63), V12 = -13.06 (+0.92), V3 = -13.27 (+0.84).
+**Example - highest-confidence fraud transaction (fraud probability 100%):** V14 = -13.69 (SHAP +4.50), V10 = -12.81 (+1.83), V4 = 8.93 (+1.63), V12 = -13.06 (+0.92), V3 = -13.27 (+0.84).
 
 **Key insight:** V14 is #2 by correlation and #1 in SHAP. V17 has the strongest correlation but is not in the SHAP top 20. Engineered features rank low (`log_amount` #10, `txn_velocity_10m` #18; `is_night` and `txn_velocity_1h` outside the top 20). V1–V28 are anonymised, so they cannot be mapped to business meanings.
 
@@ -531,7 +531,7 @@ param_grid = {
 
 ---
 
-## Phase 7 — Business ROI & Cost Analysis
+## Phase 7 - Business ROI & Cost Analysis
 
 **Cost matrix (assumed, not from a real institution):**
 
@@ -609,7 +609,7 @@ Precision and recall are not directly comparable, because the two runs use diffe
 
 ---
 
-## Phase 8 — Tableau Dashboard
+## Phase 8 - Tableau Dashboard
 
 ## Live Dashboard
 
