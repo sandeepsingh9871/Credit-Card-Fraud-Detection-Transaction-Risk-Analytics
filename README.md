@@ -613,7 +613,7 @@ Precision and recall are not directly comparable, because the two runs use diffe
 
 ## Live Dashboard
 
-🔗 **[View on Tableau Public](https://public.tableau.com/views/CreditCardFraudDetection-RiskAnalyticsDashboard/Dashboard1?:language=en-US&:sid=&:redirect=auth&:display_count=n&:origin=viz_share_link)**
+🔗 **[View on Tableau Public](https://public.tableau.com/views/CreditCardFraudDetection-RiskAnalyticsDashboard/CreditCardFraudDetection-RiskAnalyticsDashboard?:language=en-US&:sid=&:redirect=auth&:display_count=n&:origin=viz_share_link)**
 
 > The dashboard is built on the original run's scored test set (threshold 0.09), so its KPIs ($1,950, 87 caught, 11 missed) reflect the original analysis, not the validation-controlled numbers above.
 
